@@ -1,0 +1,237 @@
+{
+  "name": "ConsultBae – Duplicate Contact Alert",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "check-csv-contact",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0001-4aaa-8aaa-000000000001",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300],
+      "webhookId": "consultbae-check-csv"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ── Normalise incoming contact from CSV ──────────────────────\n// Expected body: { name, phone, email, city, skills, experience_years }\n\nconst body = $input.first().json.body || $input.first().json;\n\nconst rawPhone = String(body.phone || '').replace(/\\s/g, '');\nlet digits = rawPhone.replace(/\\D/g, '');\nif (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);\nelse if (digits.length === 11 && digits.startsWith('0'))  digits = digits.slice(1);\nconst normPhone = digits.length === 10 ? digits : '';\n\nconst normEmail = String(body.email || '').trim().toLowerCase();\nconst normName  = String(body.name  || '').trim()\n  .replace(/\\s+/g, ' ')\n  .replace(/\\b\\w/g, c => c.toUpperCase());\n\nreturn [{\n  json: {\n    original:   body,\n    norm_phone: normPhone,\n    norm_email: normEmail,\n    norm_name:  normName,\n  }\n}];"
+      },
+      "id": "a1b2c3d4-0002-4aaa-8aaa-000000000002",
+      "name": "Normalise Contact",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FLASK_API_URL || 'http://localhost:5000' }}/api/check-duplicate",
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "values": [
+            {
+              "name": "phone",
+              "value": "={{ $json.norm_phone }}"
+            },
+            {
+              "name": "email",
+              "value": "={{ $json.norm_email }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "id": "a1b2c3d4-0003-4aaa-8aaa-000000000003",
+      "name": "Check Duplicate (Flask API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-001",
+              "leftValue": "={{ $json.is_duplicate }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0004-4aaa-8aaa-000000000004",
+      "name": "Is Duplicate?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://webhook.site/REPLACE-WITH-YOUR-WEBHOOK-SITE-URL",
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "values": [
+            {
+              "name": "alert_type",
+              "value": "DUPLICATE_CONTACT_DETECTED"
+            },
+            {
+              "name": "incoming_name",
+              "value": "={{ $('Normalise Contact').item.json.norm_name }}"
+            },
+            {
+              "name": "incoming_phone",
+              "value": "={{ $('Normalise Contact').item.json.norm_phone }}"
+            },
+            {
+              "name": "incoming_email",
+              "value": "={{ $('Normalise Contact').item.json.norm_email }}"
+            },
+            {
+              "name": "matched_on",
+              "value": "={{ $json.matched_on }}"
+            },
+            {
+              "name": "existing_person_id",
+              "value": "={{ $json.person.id }}"
+            },
+            {
+              "name": "existing_person_name",
+              "value": "={{ $json.person.full_name }}"
+            },
+            {
+              "name": "timestamp",
+              "value": "={{ new Date().toISOString() }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0005-4aaa-8aaa-000000000005",
+      "name": "Send Duplicate Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1120, 160]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.FLASK_API_URL || 'http://localhost:5000' }}/api/add-person",
+        "sendBody": true,
+        "contentType": "json",
+        "body": {
+          "values": [
+            {
+              "name": "full_name",
+              "value": "={{ $('Normalise Contact').item.json.norm_name }}"
+            },
+            {
+              "name": "phone",
+              "value": "={{ $('Normalise Contact').item.json.norm_phone }}"
+            },
+            {
+              "name": "email",
+              "value": "={{ $('Normalise Contact').item.json.norm_email }}"
+            },
+            {
+              "name": "city",
+              "value": "={{ $('Normalise Contact').item.json.original.city || '' }}"
+            },
+            {
+              "name": "experience_years",
+              "value": "={{ $('Normalise Contact').item.json.original.experience_years || null }}"
+            },
+            {
+              "name": "skills",
+              "value": "={{ $('Normalise Contact').item.json.original.skills || '' }}"
+            },
+            {
+              "name": "sources",
+              "value": "webhook-csv"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a1b2c3d4-0006-4aaa-8aaa-000000000006",
+      "name": "Insert New Person",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1120, 440]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({\n  status:       $('Is Duplicate?').item.json.is_duplicate ? 'duplicate' : 'inserted',\n  matched_on:   $('Is Duplicate?').item.json.matched_on,\n  person_id:    $('Is Duplicate?').item.json.person?.id || null,\n}) }}",
+        "options": {}
+      },
+      "id": "a1b2c3d4-0007-4aaa-8aaa-000000000007",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1340, 300]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [{ "node": "Normalise Contact", "type": "main", "index": 0 }]
+      ]
+    },
+    "Normalise Contact": {
+      "main": [
+        [{ "node": "Check Duplicate (Flask API)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Check Duplicate (Flask API)": {
+      "main": [
+        [{ "node": "Is Duplicate?", "type": "main", "index": 0 }]
+      ]
+    },
+    "Is Duplicate?": {
+      "main": [
+        [{ "node": "Send Duplicate Alert", "type": "main", "index": 0 }],
+        [{ "node": "Insert New Person",    "type": "main", "index": 0 }]
+      ]
+    },
+    "Send Duplicate Alert": {
+      "main": [
+        [{ "node": "Respond to Webhook", "type": "main", "index": 0 }]
+      ]
+    },
+    "Insert New Person": {
+      "main": [
+        [{ "node": "Respond to Webhook", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "consultbae-v1",
+  "meta": {
+    "description": "Receives a contact row via webhook POST, normalises phone/email, checks the ConsultBae SQLite DB for duplicates via Flask REST API, and either fires a duplicate alert or inserts the new person.",
+    "templateCredsSetupCompleted": false
+  },
+  "tags": ["consultbae", "dedup", "automation"]
+}
