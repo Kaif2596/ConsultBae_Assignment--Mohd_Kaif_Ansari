@@ -1,0 +1,5 @@
+flask>=3.0.0
+python-dateutil>=2.9.0
+pandas>=2.2.0
+# pydub removed: broken on Python 3.14 (no audioop). 
+# Audio metadata now extracted directly via ffprobe/ffmpeg subprocess calls.
