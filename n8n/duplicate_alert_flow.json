@@ -28,7 +28,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.FLASK_API_URL || 'http://localhost:5000' }}/api/check-duplicate",
+        "url": "https://payment-position-sender-swimming.trycloudflare.com/api/check-duplicate",
         "sendBody": true,
         "contentType": "json",
         "body": {
@@ -85,7 +85,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://webhook.site/REPLACE-WITH-YOUR-WEBHOOK-SITE-URL",
+        "url": "https://webhook.site/1de7e316-4c1c-433f-b2f7-0506d2a794fb",
         "sendBody": true,
         "contentType": "json",
         "body": {
@@ -135,7 +135,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.FLASK_API_URL || 'http://localhost:5000' }}/api/add-person",
+        "url": "https://payment-position-sender-swimming.trycloudflare.com/api/add-person",
         "sendBody": true,
         "contentType": "json",
         "body": {
