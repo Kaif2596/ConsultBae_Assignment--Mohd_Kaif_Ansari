@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ConsultBae – Audio Submission</title>
+  <meta name="description" content="Submit your audio recording for ConsultBae gig projects. Enter your name and phone, then record or upload audio." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="page-wrapper">
+
+    <!-- Header -->
+    <header class="site-header">
+      <div class="logo">
+        <span class="logo-dot"></span>
+        ConsultBae
+      </div>
+      <nav>
+        <a href="{{ url_for('index') }}" class="nav-link active">Submit</a>
+        <a href="{{ url_for('submissions') }}" class="nav-link">View Submissions</a>
+      </nav>
+    </header>
+
+    <!-- Main form card -->
+    <main class="main-content">
+      <div class="card form-card">
+        <div class="card-header">
+          <h1>Audio Submission</h1>
+          <p class="subtitle">Record your audio directly in the browser, or upload an existing file.</p>
+        </div>
+
+        {% if error %}
+        <div class="alert alert-error" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <form id="submission-form" method="POST" action="/submit" enctype="multipart/form-data">
+
+          <!-- Name & Phone -->
+          <div class="form-group">
+            <label for="name">Full Name</label>
+            <input type="text" id="name" name="name" placeholder="e.g. Priya Singh"
+                   required autocomplete="name" />
+          </div>
+
+          <div class="form-group">
+            <label for="phone">Phone Number</label>
+            <input type="tel" id="phone" name="phone" placeholder="e.g. 9000000287"
+                   required autocomplete="tel" />
+          </div>
+
+          <!-- Audio section -->
+          <div class="audio-section">
+            <div class="tab-bar" role="tablist">
+              <button type="button" class="tab-btn active" id="tab-record"
+                      role="tab" aria-selected="true" aria-controls="panel-record"
+                      onclick="switchTab('record')">
+                🎙 Record
+              </button>
+              <button type="button" class="tab-btn" id="tab-upload"
+                      role="tab" aria-selected="false" aria-controls="panel-upload"
+                      onclick="switchTab('upload')">
+                📁 Upload
+              </button>
+            </div>
+
+            <!-- Record panel -->
+            <div id="panel-record" class="tab-panel" role="tabpanel" aria-labelledby="tab-record">
+              <div class="recorder-ui">
+                <div class="waveform-placeholder" id="waveform-vis">
+                  <div class="waveform-bar" style="--h:30%"></div>
+                  <div class="waveform-bar" style="--h:60%"></div>
+                  <div class="waveform-bar" style="--h:45%"></div>
+                  <div class="waveform-bar" style="--h:80%"></div>
+                  <div class="waveform-bar" style="--h:55%"></div>
+                  <div class="waveform-bar" style="--h:35%"></div>
+                  <div class="waveform-bar" style="--h:70%"></div>
+                  <div class="waveform-bar" style="--h:50%"></div>
+                  <div class="waveform-bar" style="--h:65%"></div>
+                  <div class="waveform-bar" style="--h:40%"></div>
+                </div>
+                <div class="recorder-controls">
+                  <button type="button" id="btn-record" class="btn btn-record" onclick="startRecording()">
+                    <span class="rec-dot"></span> Start Recording
+                  </button>
+                  <button type="button" id="btn-stop" class="btn btn-stop" onclick="stopRecording()" disabled>
+                    ⬛ Stop
+                  </button>
+                </div>
+                <div id="recording-status" class="recording-status" aria-live="polite"></div>
+                <audio id="audio-preview" class="audio-preview" controls style="display:none;"></audio>
+                <!-- Hidden input to hold the recorded blob -->
+                <input type="file" id="audio-blob-input" name="audio_blob" style="display:none;" />
+              </div>
+            </div>
+
+            <!-- Upload panel -->
+            <div id="panel-upload" class="tab-panel hidden" role="tabpanel" aria-labelledby="tab-upload">
+              <div class="upload-zone" id="upload-zone"
+                   ondragover="event.preventDefault(); this.classList.add('drag-over')"
+                   ondragleave="this.classList.remove('drag-over')"
+                   ondrop="handleDrop(event)">
+                <div class="upload-icon">📂</div>
+                <p>Drag & drop your audio file here</p>
+                <p class="upload-hint">or click to browse</p>
+                <p class="upload-formats">MP3 · WAV · OGG · WebM · M4A · FLAC</p>
+                <input type="file" id="audio-file-input" name="audio_file"
+                       accept=".mp3,.wav,.ogg,.webm,.m4a,.flac,.aac"
+                       onchange="fileChosen(this)" />
+              </div>
+              <p id="chosen-file" class="chosen-file" style="display:none;"></p>
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-submit" id="btn-submit">
+            Submit Recording
+          </button>
+        </form>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      ConsultBae &copy; 2026 &mdash; Gig Audio Collection Platform
+    </footer>
+  </div>
+
+  <script>
+    // ── Tab switching ──────────────────────────────────────────────────────────
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('active');
+        b.setAttribute('aria-selected', 'false');
+      });
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById('tab-' + tab).classList.add('active');
+      document.getElementById('tab-' + tab).setAttribute('aria-selected', 'true');
+      document.getElementById('panel-' + tab).classList.remove('hidden');
+    }
+
+    // ── File upload handling ───────────────────────────────────────────────────
+    function fileChosen(input) {
+      const p = document.getElementById('chosen-file');
+      if (input.files.length) {
+        p.textContent = 'Selected: ' + input.files[0].name;
+        p.style.display = 'block';
+      }
+    }
+    function handleDrop(e) {
+      e.preventDefault();
+      document.getElementById('upload-zone').classList.remove('drag-over');
+      const input = document.getElementById('audio-file-input');
+      input.files = e.dataTransfer.files;
+      fileChosen(input);
+    }
+    document.getElementById('upload-zone').addEventListener('click', () => {
+      document.getElementById('audio-file-input').click();
+    });
+
+    // ── MediaRecorder ──────────────────────────────────────────────────────────
+    let mediaRecorder = null;
+    let chunks = [];
+    let recordingInterval = null;
+    let secondsElapsed = 0;
+
+    async function startRecording() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        chunks = [];
+        secondsElapsed = 0;
+        mediaRecorder = new MediaRecorder(stream);
+
+        mediaRecorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+        mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          clearInterval(recordingInterval);
+
+          const blob = new Blob(chunks, { type: 'audio/webm' });
+          const url  = URL.createObjectURL(blob);
+
+          // Show preview
+          const preview = document.getElementById('audio-preview');
+          preview.src = url;
+          preview.style.display = 'block';
+
+          // Put blob into hidden file input (via DataTransfer trick)
+          const file = new File([blob], 'recording.webm', { type: 'audio/webm' });
+          const dt   = new DataTransfer();
+          dt.items.add(file);
+          document.getElementById('audio-blob-input').files = dt.files;
+
+          setStatus('Recording saved. Preview below.', 'success');
+          animateWaveform(false);
+        };
+
+        mediaRecorder.start(100);
+        document.getElementById('btn-record').disabled = true;
+        document.getElementById('btn-stop').disabled   = false;
+        setStatus('Recording…', 'recording');
+        animateWaveform(true);
+
+        recordingInterval = setInterval(() => {
+          secondsElapsed++;
+          setStatus(`Recording… ${secondsElapsed}s`, 'recording');
+        }, 1000);
+
+      } catch (err) {
+        setStatus('Microphone access denied. Please allow microphone and try again.', 'error');
+      }
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+      document.getElementById('btn-record').disabled = false;
+      document.getElementById('btn-stop').disabled   = true;
+    }
+
+    function setStatus(msg, type) {
+      const el = document.getElementById('recording-status');
+      el.textContent = msg;
+      el.className   = 'recording-status ' + type;
+    }
+
+    // ── Waveform animation ─────────────────────────────────────────────────────
+    let waveInterval = null;
+    function animateWaveform(active) {
+      const bars = document.querySelectorAll('.waveform-bar');
+      if (active) {
+        waveInterval = setInterval(() => {
+          bars.forEach(b => {
+            const h = Math.floor(Math.random() * 70) + 15;
+            b.style.setProperty('--h', h + '%');
+          });
+        }, 120);
+      } else {
+        clearInterval(waveInterval);
+        bars.forEach((b, i) => {
+          const heights = [30,60,45,80,55,35,70,50,65,40];
+          b.style.setProperty('--h', heights[i % heights.length] + '%');
+        });
+      }
+    }
+
+    // ── Form validation before submit ─────────────────────────────────────────
+    document.getElementById('submission-form').addEventListener('submit', function(e) {
+      const blobInput = document.getElementById('audio-blob-input');
+      const fileInput = document.getElementById('audio-file-input');
+      const hasBlob   = blobInput.files && blobInput.files.length > 0;
+      const hasFile   = fileInput.files && fileInput.files.length > 0;
+      if (!hasBlob && !hasFile) {
+        e.preventDefault();
+        alert('Please record audio or upload a file before submitting.');
+      }
+    });
+  </script>
+</body>
+</html>

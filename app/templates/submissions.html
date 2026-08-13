@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ConsultBae – Submissions</title>
+  <meta name="description" content="View all audio submissions with metadata: duration, sample rate, bitrate, loudness, and quality." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="page-wrapper">
+
+    <header class="site-header">
+      <div class="logo">
+        <span class="logo-dot"></span>
+        ConsultBae
+      </div>
+      <nav>
+        <a href="{{ url_for('index') }}" class="nav-link">Submit</a>
+        <a href="{{ url_for('submissions') }}" class="nav-link active">View Submissions</a>
+      </nav>
+    </header>
+
+    <main class="main-content">
+      <div class="card submissions-card">
+        <div class="card-header">
+          <h1>All Submissions</h1>
+          <p class="subtitle">
+            {{ submissions|length }} recording{{ 's' if submissions|length != 1 else '' }} collected
+          </p>
+        </div>
+
+        {% if submissions %}
+        <div class="table-wrapper">
+          <table class="submissions-table" aria-label="Audio submissions">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Name</th>
+                <th>Phone</th>
+                <th>Submitted</th>
+                <th>Duration</th>
+                <th>Sample Rate</th>
+                <th>Bitrate</th>
+                <th>Loudness</th>
+                <th>Quality</th>
+                <th>Play</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for sub in submissions %}
+              <tr>
+                <td class="col-id">{{ sub.id }}</td>
+                <td class="col-name">{{ sub.person_name }}</td>
+                <td class="col-phone">{{ sub.phone }}</td>
+                <td class="col-date">
+                  {{ sub.submitted_at[:16].replace('T', ' ') if sub.submitted_at else '—' }}
+                </td>
+                <td class="col-meta">
+                  {% if sub.duration_sec %}
+                    {{ "%.1f"|format(sub.duration_sec) }}s
+                  {% else %}—{% endif %}
+                </td>
+                <td class="col-meta">
+                  {% if sub.sample_rate_hz %}
+                    {{ "%.1f"|format(sub.sample_rate_hz / 1000) }}&nbsp;kHz
+                  {% else %}—{% endif %}
+                </td>
+                <td class="col-meta">
+                  {% if sub.bitrate_kbps %}
+                    {{ sub.bitrate_kbps }}&nbsp;kbps
+                  {% else %}—{% endif %}
+                </td>
+                <td class="col-meta">
+                  {% if sub.loudness_db %}
+                    {{ sub.loudness_db }}&nbsp;dBFS
+                  {% else %}—{% endif %}
+                </td>
+                <td class="col-quality">
+                  {% if sub.noise_quality %}
+                    <span class="quality-badge quality-{{ sub.noise_quality.split()[0].lower() }}">
+                      {{ sub.noise_quality }}
+                    </span>
+                  {% else %}—{% endif %}
+                </td>
+                <td class="col-play">
+                  <button class="btn-play"
+                          aria-label="Play recording by {{ sub.person_name }}"
+                          onclick="togglePlay(this, '{{ url_for('serve_audio', filename=sub.file_path) }}')">
+                    ▶
+                  </button>
+                  <audio id="audio-{{ sub.id }}" preload="none"
+                         src="{{ url_for('serve_audio', filename=sub.file_path) }}">
+                  </audio>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        {% else %}
+        <div class="empty-state">
+          <div class="empty-icon">🎙</div>
+          <p>No submissions yet.</p>
+          <a href="{{ url_for('index') }}" class="btn btn-submit" style="display:inline-block;margin-top:1rem;">
+            Submit First Recording
+          </a>
+        </div>
+        {% endif %}
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      ConsultBae &copy; 2026 &mdash; Gig Audio Collection Platform
+    </footer>
+  </div>
+
+  <script>
+    let currentAudio = null;
+    let currentBtn   = null;
+
+    function togglePlay(btn, src) {
+      // Find the audio element in the same cell
+      const audioEl = btn.parentElement.querySelector('audio');
+
+      if (currentAudio && currentAudio !== audioEl) {
+        currentAudio.pause();
+        currentAudio.currentTime = 0;
+        if (currentBtn) currentBtn.textContent = '▶';
+      }
+
+      if (audioEl.paused) {
+        audioEl.play();
+        btn.textContent = '⏸';
+        currentAudio = audioEl;
+        currentBtn   = btn;
+      } else {
+        audioEl.pause();
+        btn.textContent = '▶';
+      }
+
+      audioEl.onended = () => { btn.textContent = '▶'; };
+    }
+  </script>
+</body>
+</html>
