@@ -1,4 +1,4 @@
-﻿# Python
+# Python
 __pycache__/
 *.pyc
 *.pyo
@@ -28,3 +28,17 @@ app/uploads/*
 
 # Environment
 .env
+
+# Personal / test files in project root
+*.mp3
+*.webm
+*.mp4
+*.png
+*.jpg
+*.jpeg
+*.pdf
+
+# Duplicate root-level CSVs (canonical copies are in data/)
+source1_naukri_applicants.csv
+source2_gig_workers.csv
+source3_cbnexus_contacts.csv
