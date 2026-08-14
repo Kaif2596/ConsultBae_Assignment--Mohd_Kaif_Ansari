@@ -28,7 +28,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://payment-position-sender-swimming.trycloudflare.com/api/check-duplicate",
+        "url": "https://specification-seemed-performing-curtis.trycloudflare.com/api/check-duplicate",
         "sendBody": true,
         "contentType": "json",
         "body": {
@@ -135,7 +135,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://payment-position-sender-swimming.trycloudflare.com/api/add-person",
+        "url": "https://specification-seemed-performing-curtis.trycloudflare.com/api/add-person",
         "sendBody": true,
         "contentType": "json",
         "body": {
